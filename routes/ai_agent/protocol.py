@@ -5,6 +5,7 @@ No I/O here. No Gemini calls. No Mongo. Easy to unit-test.
 """
 
 import json
+import math
 import re
 
 from .schema import ALLOWED_COLLECTIONS
@@ -24,6 +25,57 @@ class EnvelopeError(Exception):
     pass
 
 
+MAX_QUERIES_PER_ROUND = 5
+MAX_RESULT_DOCS = 500
+
+
+def _text(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _number(value) -> bool:
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
+def _rows(value) -> bool:
+    return (isinstance(value, list) and 0 < len(value) <= MAX_RESULT_DOCS
+            and all(isinstance(row, dict) for row in value))
+
+
+def _validate_final(final: dict) -> None:
+    """Only accept payloads that the dashboard can render."""
+    if not isinstance(final, dict) or not all(_text(final.get(key)) for key in ("title", "summary")):
+        raise EnvelopeError("Expected a title and summary")
+    kind = final.get("type")
+    if kind == "text":
+        return
+    if kind not in ("table", "pie_chart", "bar_chart"):
+        raise EnvelopeError("Unknown answer format")
+    rows = final.get("rows" if kind == "table" else "data")
+    if not _rows(rows):
+        raise EnvelopeError("Expected non-empty rows")
+    if kind == "pie_chart":
+        if any(not _text(row.get("name")) or not _number(row.get("value"))
+               or row["value"] < 0 for row in rows):
+            raise EnvelopeError("Invalid pie slice")
+        return
+    columns = final.get("columns" if kind == "table" else "bars")
+    if not _rows(columns) or not all(_text(c.get("key")) and _text(c.get("label")) for c in columns):
+        raise EnvelopeError("Expected labelled series")
+    keys = [c["key"] for c in columns]
+    if len(set(keys)) != len(keys) or any(key not in row for row in rows for key in keys):
+        raise EnvelopeError("Column mismatch")
+    if kind == "bar_chart":
+        axis = final.get("xKey")
+        if not _text(axis) or any(axis not in row or not all(_number(row[k]) for k in keys)
+                                  for row in rows):
+            raise EnvelopeError("Invalid bar chart data")
+
+
+def _invalid_number(value: str):
+    raise EnvelopeError("Non-finite number")
+
+
 def parse_agent_envelope(text: str) -> dict:
     """
     Parse agent output into one of:
@@ -35,8 +87,8 @@ def parse_agent_envelope(text: str) -> dict:
     """
     raw = _strip_fence(text)
     try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError as exc:
+        parsed = json.loads(raw, parse_constant=_invalid_number)
+    except (ValueError, RecursionError) as exc:
         raise EnvelopeError(f"agent output is not valid JSON: {exc}")
 
     if not isinstance(parsed, dict):
@@ -44,33 +96,33 @@ def parse_agent_envelope(text: str) -> dict:
 
     keys = set(parsed.keys())
     primary = keys & {"queries", "final", "give_up"}
-    if len(primary) != 1:
+    if len(primary) != 1 or len(keys) != 1:
         raise EnvelopeError(
             f"envelope must contain exactly one of queries/final/give_up; got {sorted(keys)}"
         )
 
     if "queries" in parsed:
         qs = parsed["queries"]
-        if not isinstance(qs, list) or not qs:
-            raise EnvelopeError("`queries` must be a non-empty list")
+        if not isinstance(qs, list) or not 1 <= len(qs) <= MAX_QUERIES_PER_ROUND:
+            raise EnvelopeError("Expected one to five queries")
 
         cleaned = []
         for i, q in enumerate(qs):
             if not isinstance(q, dict):
                 raise EnvelopeError(f"queries[{i}] must be an object")
 
-            intent = str(q.get("intent", "")).strip()
-            if not intent:
+            intent = q.get("intent")
+            if not _text(intent):
                 raise EnvelopeError(f"queries[{i}].intent is required")
 
             collection = q.get("collection")
-            if collection not in ALLOWED_COLLECTIONS:
+            if not isinstance(collection, str) or collection not in ALLOWED_COLLECTIONS:
                 raise EnvelopeError(
                     f"queries[{i}].collection must be one of {sorted(ALLOWED_COLLECTIONS)}"
                 )
 
             op = q.get("op")
-            if op not in {"find", "aggregate"}:
+            if op not in ("find", "aggregate"):
                 raise EnvelopeError(f"queries[{i}].op must be 'find' or 'aggregate'")
 
             cleaned_query = {
@@ -101,9 +153,9 @@ def parse_agent_envelope(text: str) -> dict:
 
                 limit = q.get("limit")
                 if limit is not None:
-                    if not isinstance(limit, int) or limit < 1:
+                    if type(limit) is not int or limit < 1:
                         raise EnvelopeError(f"queries[{i}].limit must be a positive integer")
-                    cleaned_query["limit"] = min(limit, 500)
+                    cleaned_query["limit"] = min(limit, MAX_RESULT_DOCS)
 
             else:
                 pipeline = q.get("pipeline")
@@ -117,11 +169,12 @@ def parse_agent_envelope(text: str) -> dict:
 
     if "final" in parsed:
         final = parsed["final"]
-        if not isinstance(final, dict):
-            raise EnvelopeError("`final` must be an object")
+        _validate_final(final)
         return {"final": final}
 
-    return {"give_up": str(parsed["give_up"]).strip() or "(no reason given)"}
+    if not _text(parsed["give_up"]):
+        raise EnvelopeError("Missing explanation")
+    return {"give_up": parsed["give_up"].strip()}
 
 
 # ── Feeding results back to the model ─────────────────────────────────
