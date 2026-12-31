@@ -1,14 +1,11 @@
 
 
 
-import os
 import datetime as dt
 from functools import wraps
 
-from flask import Flask, request, jsonify
-from config import db,JWT_EXPIRE_MIN,JWT_SECRET
-from werkzeug.security import gen_salt
-import bcrypt
+from flask import request, jsonify
+from config import JWT_EXPIRE_MIN,JWT_SECRET
 import jwt
 
 def auth_required(fn):

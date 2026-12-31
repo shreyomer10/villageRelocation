@@ -1,17 +1,15 @@
 
-import datetime as dt
 import logging
 
-from flask import Flask, Blueprint, logging,request, jsonify
-from flask_cors import CORS
+from flask import Blueprint, request
 from pydantic import ValidationError
-from pymongo import  ASCENDING, DESCENDING
+from pymongo import  ASCENDING
 from models.village import Logs
 from utils.tokenAuth import auth_required
-from models.counters import get_next_family_id, get_next_family_update_id, get_next_member_update_id
+from models.counters import get_next_family_id
 from utils.helpers import authorizationDD, make_response, nowIST, validation_error_response
-from models.family import Family, FamilyCard, FamilyComplete, FamilyUpdate, Member, StatusHistory, Updates, UpdatesInsert, UpdatesUpdate
-from config import JWT_EXPIRE_MIN, db
+from models.family import Family, FamilyComplete, FamilyUpdate, Member
+from config import db
 
 from pymongo import errors  
 
@@ -104,7 +102,7 @@ def get_family_data(family_id):
 
         return make_response(False, "Family fetched successfully", result=f, status=200)
 
-    except Exception as e:
+    except Exception:
         return make_response(True, "Internal server error", status=500)
 
 
@@ -164,8 +162,9 @@ def bulk_insert_families(decoded_data):
                     "familyId": fam.get("mukhiyaName"),
                     "error": error_messages
                 })
-            except Exception as e:
-                error_messages = [str(error) for error in ve.errors()]
+            except Exception as error:
+                logging.error("Family import failed (%s)", type(error).__name__)
+                error_messages = ["Could not import this family"]
 
                 errors_list.append({
                     "familyId": fam.get("mukhiyaName"),
@@ -387,4 +386,3 @@ def update_family(decoded_data,family_id):
 
 
 # #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ FOR FAMILY COMPLAINT AND SUGGESTIONS ~~~~~~~~~~~~~~~~~~~~~~~##
-

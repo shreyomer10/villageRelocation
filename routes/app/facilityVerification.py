@@ -9,8 +9,7 @@ from utils.tokenAuth import auth_required
 from models.stages import statusHistory
 from config import db
 from utils.helpers import STATUS_TRANSITIONS, authorization, make_response, nowIST, validation_error_response
-from models.counters import get_next_facilityVerification_id, get_next_material_id, get_next_materialUpdate_id
-from datetime import datetime
+from models.counters import get_next_facilityVerification_id
 
 facility_verifications_bp = Blueprint("facility_verification", __name__)
 facility_updates = db.facilityUpdates

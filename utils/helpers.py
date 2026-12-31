@@ -1,6 +1,7 @@
+from flask import jsonify
+from pydantic import ValidationError
 import re
 import bcrypt
-from flask import jsonify
 import datetime as dt 
 
 import pytz
@@ -37,7 +38,6 @@ def make_response(error: bool, message: str, result=None, status: int = 200):
     }), status
 
 
-from pydantic import ValidationError
 
 def validation_error_response(err: ValidationError, status: int = 400):
     """
@@ -72,7 +72,6 @@ s3_url_pattern = re.compile(
     r'[a-z0-9][a-z0-9.-]{2,62}[a-z0-9]' # Validate bucket name length and characters
     r'(/.*)?$' # Key part is optional
 )
-from flask import jsonify
 
 def authorization(decoded_data, userId: str = None):
 

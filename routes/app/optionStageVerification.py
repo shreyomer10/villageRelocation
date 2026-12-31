@@ -1,20 +1,15 @@
 
 
-import datetime as dt
-import logging
 
-from flask import  Blueprint, logging,request, jsonify
+from flask import  Blueprint, request
 from pydantic import ValidationError
-from pymongo import  ASCENDING, DESCENDING
 from models.village import Logs
 from utils.tokenAuth import auth_required
-from models.counters import get_next_family_update_id, get_next_member_update_id
+from models.counters import get_next_family_update_id
 from utils.helpers import STATUS_TRANSITIONS, authorization, make_response, nowIST, validation_error_response
 from models.family import StatusHistory, Updates, UpdatesInsert, UpdatesUpdate
-from config import JWT_EXPIRE_MIN, db
+from config import db
 
-from pymongo import errors  
-from pymongo import errors  
 
 families = db.testing
 options = db.options

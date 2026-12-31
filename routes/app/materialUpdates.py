@@ -7,8 +7,7 @@ from models.stages import statusHistory
 from config import db
 from utils.helpers import STATUS_TRANSITIONS, authorization, make_response, nowIST, validation_error_response
 from models.constructionMaterial import MaterialUpdateInsert, MaterialUpdateUpdate, MaterialUpdates
-from models.counters import get_next_material_id, get_next_materialUpdate_id
-from datetime import datetime
+from models.counters import get_next_materialUpdate_id
 
 material_updates_bp = Blueprint("material_updates", __name__)
 material_updates = db.materialUpdates
@@ -244,7 +243,7 @@ def get_updates(decoded_data, villageId, materialId):
         if not update_items:
             return make_response(
                 True,
-                f"No updates found",
+                "No updates found",
                 result={"count": 0, "items": []},
                 status=404,
             )
