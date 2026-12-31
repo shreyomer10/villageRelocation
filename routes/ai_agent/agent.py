@@ -3,7 +3,7 @@
 from google.genai import types
 
 from .prompt_agent import AGENT_PROMPT
-from .protocol import EnvelopeError, parse_agent_envelope
+from .protocol import parse_agent_envelope
 
 
 def call_agent(client, model: str, contents: list) -> tuple[dict, str]:
@@ -13,7 +13,8 @@ def call_agent(client, model: str, contents: list) -> tuple[dict, str]:
         contents=contents,
         config=types.GenerateContentConfig(
             system_instruction=AGENT_PROMPT,
-            temperature=0.1,
+            temperature=0,
+            response_mime_type="application/json",
         ),
     )
     raw_text = (response.text or "").strip()

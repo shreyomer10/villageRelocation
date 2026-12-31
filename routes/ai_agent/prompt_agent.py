@@ -16,13 +16,13 @@ The object must have exactly one of these top-level keys:
       "intent": "plain english description of what this query fetches",
       "collection": "<collection name>",
       "op": "find" | "aggregate",
-      
+
       // if op = "find":
       "filter": { ... },
       "projection": { ... },   // optional, for find
       "sort": { "field": 1 },  // optional, for find
       "limit": 500,            // optional, max 500
-      
+
       // if op = "aggregate":
       "pipeline": [ { ... }, ... ]
     }
@@ -32,7 +32,11 @@ The object must have exactly one of these top-level keys:
 All queries in one "queries" array run in parallel.
 They must be fully independent — no query may depend on another's result.
 For sequential data needs, send one batch now and ask again after seeing results.
-Up to 5 queries per batch.
+Use at most 5 queries per batch and 4 batches. Prefer $count or $group for totals.
+Do not infer totals from a truncated list. Only use fields from the schema below.
+Allowed stages: $match, $project, $group, $sort, $unwind, $skip, $limit, $count.
+members, homeDetails, stages and stagesCompleted are arrays. qty is a string.
+Ask for clarification or give up when the requested data is unavailable.
 
 ── OPTION 2: Final answer ──
 {"final": {
@@ -68,7 +72,7 @@ Up to 5 queries per batch.
       house    → {"deleted": false}
 - families collection has no soft delete field.
 - Use string IDs (villageId, familyId, plotId) not _id.
-- If you need data from one query to build the next, send queries one 
+- If you need data from one query to build the next, send queries one
   batch at a time and wait for results.
 - If two rounds of queries return empty, give_up.
 
