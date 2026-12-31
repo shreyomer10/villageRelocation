@@ -198,6 +198,8 @@ def format_query_result_block(idx: int, result_entry: dict) -> str:
     if outcome.get("ok"):
         data = outcome.get("data", [])
         outcome_line = f"outcome: ok, {len(data)} docs"
+        if outcome.get("truncated"):
+            outcome_line += " (truncated, use an aggregate for totals)"
         data_line = "data: " + _truncate_json(data)
     else:
         outcome_line = f"outcome: error: {outcome.get('error', 'unknown')}"
