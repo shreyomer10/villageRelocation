@@ -1,13 +1,11 @@
 
-from datetime import datetime as dt, timedelta
+from datetime import timedelta
 from email.mime.text import MIMEText
 import random
 import smtplib
-import bcrypt
-from bson import ObjectId
-from flask import Flask, Blueprint,request, jsonify
+from flask import Blueprint,request, jsonify
 from pydantic import ValidationError
-from models.emp import Users, UsersForApp
+from models.emp import UsersForApp
 from config import JWT_EXPIRE_MIN, db,OTP_EXPIRE_MIN,RECIEVER_EMAIL,SENDER_EMAIL,APP_PASSWORD
 from utils.helpers import hash_password, is_time_past, make_response, nowIST, str_to_ist_datetime, verify_password
 from utils.tokenAuth import auth_required,make_jwt
@@ -48,10 +46,8 @@ def register():
             #return jsonify({"error": "Employee not verified yet. Please verify first."}), 400
         otp_doc = emp_doc.get("otp")
         now = nowIST()
-        now_dt = str_to_ist_datetime(nowIST())
-        expires_dt = str_to_ist_datetime(otp_doc["expiresAt"])
-
-        if not otp_doc or not otp_doc.get("used") or not otp_doc.get("passed") or now_dt>expires_dt:
+        if (not otp_doc or not otp_doc.get("used") or not otp_doc.get("passed")
+                or not otp_doc.get("expiresAt") or is_time_past(now, otp_doc["expiresAt"])):
             return make_response(error=True,message="OTP verification required",status=403)
 
            # return jsonify({"error": "OTP verification required"}), 403
@@ -83,7 +79,7 @@ def register():
     except mongo_errors.PyMongoError as e:
         return make_response(True, f"Database error: {str(e)}", status=500)
 
-    except Exception as e:
+    except Exception:
         return make_response(True,"Unexpected Error Occured",500)
     
 
@@ -360,7 +356,6 @@ def send_otp():
     emp_id = data.get("emp_id")
     mobile = data.get("mobile_number")
     role = data.get("role")
-    purpose = data.get("purpose", "register")
 
     emp_doc = users.find_one({"userId": emp_id, "mobile": mobile, "role": role,"deleted":False})
     if not emp_doc:

@@ -1,11 +1,10 @@
 
-from flask import Flask, Blueprint,request
+from flask import Blueprint,request
 
 from utils.tokenAuth import auth_required
 from utils.helpers import authorizationDD, make_response
 from config import db
 
-import logging
 
 users = db.users
 villages = db.villages

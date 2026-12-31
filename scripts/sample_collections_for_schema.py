@@ -8,7 +8,7 @@ routes/ai_agent/schema.py.
 
 Run from inside the villageRelocation/ directory:
 
-    python scripts/sample_collections_for_schema.py
+    python -m scripts.sample_collections_for_schema
 """
 
 import json
@@ -16,13 +16,13 @@ import os
 import sys
 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PARENT = os.path.dirname(HERE)
-if PARENT not in sys.path:
-    sys.path.insert(0, PARENT)
-
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import db
 from routes.ai_agent.schema import ALLOWED_COLLECTIONS
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PARENT = os.path.dirname(HERE)
+
 
 
 SAMPLE_SIZE = 3

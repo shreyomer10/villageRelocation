@@ -1,22 +1,20 @@
 """
 Seed every allowed collection with 50 documents distributed across 50 villages.
 
-Ground truth for fields/types is `routes/ai_agent/schema.py`. This script will
-not invent fields outside that schema; the only collection in
-ALLOWED_COLLECTIONS without an explicit description (plotUpdates) is modelled
-on the materialUpdates/facilityUpdates shape (same updates pattern).
+This legacy fixture uses a standalone families collection. The application
+uses testing for family records. Use a disposable development database only.
 
 Run from inside villageRelocation/:
 
-    python scripts/seed_data.py            # insert (errors if non-empty)
-    python scripts/seed_data.py --drop     # drop all allowed collections first
-    python scripts/seed_data.py --append   # ignore existing, just insert
+    python -m scripts.seed_data            # insert (errors if non-empty)
+    python -m scripts.seed_data --drop     # drop all allowed collections first
+    python -m scripts.seed_data --append   # ignore existing, just insert
 """
 
 import argparse
 import os
-import random
 import sys
+import random
 import time
 from datetime import datetime, timedelta
 
@@ -25,12 +23,12 @@ from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo.errors import AutoReconnect, NetworkTimeout, ServerSelectionTimeoutError
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from routes.ai_agent.schema import ALLOWED_COLLECTIONS
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARENT = os.path.dirname(HERE)
-if PARENT not in sys.path:
-    sys.path.insert(0, PARENT)
 
-from routes.ai_agent.schema import ALLOWED_COLLECTIONS
 
 random.seed(42)
 

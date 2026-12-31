@@ -1,15 +1,13 @@
-from datetime import timedelta
 from email.mime.text import MIMEText
 import smtplib
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request
 from pydantic import ValidationError
 from models.village import Logs
 from utils.tokenAuth import auth_required
 from models.complaints import STATUS, FeedbackInsert, Type, StatusHistory
 from models.counters import get_next_feedback_id
-from models.emp import UserRole
-from utils.helpers import make_response, nowIST, str_to_ist_datetime, validation_error_response
-from config import db, SENDER_EMAIL, APP_PASSWORD, OTP_EXPIRE_MIN
+from utils.helpers import make_response, nowIST, validation_error_response
+from config import db, SENDER_EMAIL, APP_PASSWORD
 
 # MongoDB collections
 users = db.users
@@ -28,10 +26,6 @@ def send_email_feedback(receiver_email: str, name: str, feedbackId: str, village
     sender_email = SENDER_EMAIL
     app_password = APP_PASSWORD
 
-    now_dt = str_to_ist_datetime(nowIST())
-    expires_dt = now_dt + timedelta(minutes=OTP_EXPIRE_MIN)
-    expires_at = expires_dt.strftime("%Y-%m-%d %H:%M:%S")
-
     msg_body = f"""
     Dear {name},
 
@@ -43,7 +37,7 @@ def send_email_feedback(receiver_email: str, name: str, feedbackId: str, village
     Village ID: {villageId}
     Category: {feedbackCategory.capitalize()}
     Type: {feedbackType.capitalize()}
-    Submitted At: {now_dt.strftime("%Y-%m-%d %H:%M:%S")}
+    Submitted At: {nowIST()}
     ---------------------------------------
 
     Our team will review your feedback and take necessary action.

@@ -1,17 +1,12 @@
-import datetime as dt
-import logging
 
-from flask import Flask, Blueprint, logging,request, jsonify
-from flask_cors import CORS
+from flask import Blueprint, request
 from pydantic import ValidationError
-from pymongo import  ASCENDING, DESCENDING
 from models.village import Logs
 from utils.tokenAuth import auth_required
 from models.counters import get_next_meeting_id
 from models.meeting import Meeting, MeetingInsert, MeetingUpdate
 from utils.helpers import authorization, make_response, nowIST
-from models.family import Family, FamilyCard, FamilyUpdate
-from config import JWT_EXPIRE_MIN, db
+from config import db
 
 from pymongo import errors  
 
@@ -237,7 +232,7 @@ def get_meetings(decoded_data, villageId):
         if not update_items:
             return make_response(
                 True,
-                f"No meetings found",
+                "No meetings found",
                 result={"count": 0, "items": []},
                 status=404,
             )

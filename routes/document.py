@@ -3,9 +3,8 @@ from urllib.parse import urlparse
 
 import boto3
 from botocore.exceptions import ClientError
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request
 from config import AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_DEFAULT_REGION,BUCKET_NAME,MAX_FILE_SIZE_MB
-import os
 from utils.helpers import make_response
 
 s3_bp = Blueprint("s3_bp", __name__)
@@ -161,10 +160,10 @@ def delete_file():
             s3_client.delete_object(Bucket=BUCKET_NAME, Key=s3_key)
             return make_response(
                 error=False,
-                message=f"File deleted successfully",
+                message="File deleted successfully",
                 status=200
             )
-        except ClientError as e:
+        except ClientError:
             return make_response(error=True, message="Failed to delete file", status=500)
 
     except Exception as e:
