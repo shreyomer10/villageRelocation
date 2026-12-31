@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator, root_validator, validator
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from models.stages import statusHistory
 from utils.helpers import s3_url_pattern
@@ -34,14 +34,14 @@ class MaterialUpdateInsert(BaseModel):
     @classmethod
     def validate_type(cls, v: str) -> str:
         if v not in ["house","plot"]:
-            raise ValueError(f"type should be plot or house")
+            raise ValueError("type should be plot or house")
         return v
     
     
     @field_validator("docs")
     @classmethod
     def validate_urls(cls, v: List[str]) -> List[str]:
-        if v is []:
+        if v == []:
             return v
         for url in v:
             # Check for both http/https and s3 schemas
@@ -65,13 +65,13 @@ class MaterialUpdateUpdate(BaseModel):
     @classmethod
     def validate_type(cls, v: str) -> str:
         if v not in ["house","plot"]:
-            raise ValueError(f"type should be plot or house")
+            raise ValueError("type should be plot or house")
         return v
     
     @field_validator("docs")
     @classmethod
     def validate_urls(cls, v: List[str]) -> List[str]:
-        if v is []:
+        if v == []:
             return v
         for url in v:
             # Check for both http/https and s3 schemas

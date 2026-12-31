@@ -1,5 +1,4 @@
 from pydantic import BaseModel, Field
-from bson import ObjectId
 from enum import Enum
 
 

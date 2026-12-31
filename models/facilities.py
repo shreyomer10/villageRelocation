@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator, root_validator, validator
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from utils.helpers import s3_url_pattern
 from models.stages import statusHistory
@@ -49,7 +49,7 @@ class FacilityVerificationInsert(BaseModel):
     @field_validator("docs")
     @classmethod
     def validate_urls(cls, v: List[str]) -> List[str]:
-        if v is []:
+        if v == []:
             return v
         for url in v:
             # Check for both http/https and s3 schemas

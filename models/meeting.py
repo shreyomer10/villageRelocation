@@ -1,9 +1,7 @@
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel
 from typing import List, Optional
-from pydantic import BaseModel, field_validator
-from typing import List, Optional
-import re
+from pydantic import field_validator
 from utils.helpers import s3_url_pattern
 
 

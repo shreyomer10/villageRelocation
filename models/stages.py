@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator, root_validator, validator
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from utils.helpers import s3_url_pattern
 
@@ -155,7 +155,7 @@ class FieldLevelVerificationInsert(BaseModel):
     @field_validator("docs")
     @classmethod
     def validate_urls(cls, v: List[str]) -> List[str]:
-        if v is []:
+        if v == []:
             return v
         for url in v:
             # Check for both http/https and s3 schemas
@@ -211,7 +211,7 @@ class FieldLevelVerification(FieldLevelVerificationInsert):
     @classmethod
     def validate_type(cls, v: str) -> str:
         if v not in ["house","plot"]:
-            raise ValueError(f"type should be plot or house")
+            raise ValueError("type should be plot or house")
         return v
     # @model_validator(mode="after")
     # def check_home_for_house(cls, values):
@@ -240,8 +240,8 @@ class PlotsInsert(BaseModel):
 
 
 class PlotsUpdate(BaseModel):
-    name: Optional[str]
-    typeId: Optional[str]  
+    name: Optional[str] = None
+    typeId: Optional[str] = None
     docs:List[str]=Field(default_factory=list)
     latitude: Optional[float] = Field(None, ge=-90, le=90)              #new
     longitude: Optional[float] = Field(None, ge=-180, le=180)           #new
@@ -299,4 +299,3 @@ class HouseUpdate(BaseModel):
 class House(HouseInsert):
     plotId:str
     deleted:bool=False
-

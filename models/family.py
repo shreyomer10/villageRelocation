@@ -1,8 +1,7 @@
-from pydantic import BaseModel, Field, HttpUrl, field_validator, validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from utils.helpers import s3_url_pattern
 
-from pydantic_core import ValidationError
 
 class StatusHistory(BaseModel):
     status:int
@@ -21,7 +20,7 @@ class UpdatesInsert(BaseModel):
     @field_validator("docs")
     @classmethod
     def validate_urls(cls, v: List[str]) -> List[str]:
-        if v is []:
+        if v == []:
             return v
         for url in v:
             # Check for both http/https and s3 schemas
@@ -138,7 +137,7 @@ class Family(BaseModel):
     @field_validator("mukhiyaGender")
     @classmethod
     def validate_Gender(cls, v: str) -> str:
-        if not (v.lower() in ["male","m"]):
+        if v.lower() not in ["male","m"]:
             raise ValueError("Gender should be male or m")
         return v
 
@@ -189,7 +188,7 @@ class FamilyUpdate(BaseModel):
     @field_validator("mukhiyaGender")
     @classmethod
     def validate_gender(cls, v: str) -> str:
-        if not (v.lower() in ["male","m"]):
+        if v.lower() not in ["male","m"]:
             raise ValueError("Gender should be male or m")
         return v
     

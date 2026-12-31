@@ -5,7 +5,7 @@ from pymongo import ReturnDocument
 
 def get_next_village_id(db):
     counter = db.counters.find_one_and_update(
-        {"_id": f"VILLAGE"},
+        {"_id": "VILLAGE"},
         {"$inc": {"seq": 1}},
         upsert=True,
         return_document=ReturnDocument.AFTER
@@ -15,7 +15,7 @@ def get_next_village_id(db):
 def get_next_material_id(db) -> str:
 
     counter = db.counters.find_one_and_update(
-        {"_id": f"materials_maati"},
+        {"_id": "materials_maati"},
         {"$inc": {"seq": 1}},
         upsert=True,
         return_document=ReturnDocument.AFTER
@@ -64,7 +64,7 @@ def get_next_feedback_id(feedbackType,db):
 
 def get_next_user_id(db):
     counter = db.counters.find_one_and_update(
-        {"_id": f"UID"},
+        {"_id": "UID"},
         {"$inc": {"seq": 1}},
         upsert=True,
         return_document=ReturnDocument.AFTER
@@ -99,22 +99,6 @@ def get_next_family_id(db, villageId: str) -> str:
     return f"fam_{villageId}_{counter['seq']}"
 
 
-
-
-def get_next_plot_id(db, villageId: str) -> str:
-    """
-    Generate a unique plot ID per village using a counter.
-
-    Format: plot_<villageId>_<seq>
-    Example: plot_Rampur_1, plot_Rampur_2, ...
-    """
-    counter = db.counters.find_one_and_update(
-        {"_id": f"plot_{villageId}"},
-        {"$inc": {"seq": 1}},
-        upsert=True,
-        return_document=ReturnDocument.AFTER
-    )
-    return f"plot_{villageId}_{counter['seq']}"
 
 
 def get_next_building_type_id(db, villageId: str) -> str:
@@ -192,7 +176,7 @@ def get_next_verification_id(db, villageId: str, typeId: str) -> str:
 def get_next_option_id(db) -> str:
 
     counter = db.counters.find_one_and_update(
-        {"_id": f"options_maati"},
+        {"_id": "options_maati"},
         {"$inc": {"seq": 1}},
         upsert=True,
         return_document=ReturnDocument.AFTER
@@ -214,7 +198,7 @@ def get_next_option_stage_id(db,optionId:str) -> str:
 def get_next_villageStage_id(db) -> str:
 
     counter = db.counters.find_one_and_update(
-        {"_id": f"stages_maati"},
+        {"_id": "stages_maati"},
         {"$inc": {"seq": 1}},
         upsert=True,
         return_document=ReturnDocument.AFTER

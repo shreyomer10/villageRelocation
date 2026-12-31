@@ -1,16 +1,14 @@
 
-import datetime as dt
-from flask import Blueprint,request, jsonify
+from flask import Blueprint,request
 from pydantic import ValidationError
 from models.village import Logs
 from utils.tokenAuth import auth_required
-from models.stages import FieldLevelVerification, FieldLevelVerificationInsert, FieldLevelVerificationUpdate, House, HouseInsert, HouseUpdate, Plots, PlotsInsert, PlotsUpdate, statusHistory
-from models.counters import get_next_house_id, get_next_plot_id, get_next_verification_id
-from utils.helpers import STATUS_TRANSITIONS, authorization, make_response, nowIST, validation_error_response
+from models.stages import House, HouseInsert, HouseUpdate, Plots, PlotsInsert, PlotsUpdate
+from models.counters import get_next_house_id, get_next_plot_id
+from utils.helpers import make_response, nowIST, validation_error_response
 from config import  db
 from pymongo import UpdateOne
 from config import client
-from pymongo import errors  
 
 houses=db.house
 buildings = db.buildings
@@ -225,23 +223,16 @@ def update_plot(decoded_data,plotId):
         if not plot:
             return make_response(True, "Plot not found", status=404)
         villageId=plot.get("villageId")
-        # Validate typeId and villageId if provided
-        if update_obj.typeId:
+        update_dict = update_obj.model_dump(exclude_unset=True, exclude_none=True)
+        if update_obj.typeId and update_obj.typeId != plot["typeId"]:
             type_exists = buildings.find_one({
-                "typeId": update_obj.typeId or plot["typeId"],
-                "villageId": update_obj.villageId or plot["villageId"],
-                "deleted": False
+                "typeId": update_obj.typeId,
+                "villageId": villageId,
+                "deleted": False,
             })
             if not type_exists:
                 return make_response(True, "Invalid typeId or villageId", status=404)
-            update_dict["stagesCompleted"] = []
-            update_dict["currentStage"] = ""
-        # ✅ Only update fields actually present in request
-        update_dict = update_obj.model_dump(
-            exclude_unset=True,   # <-- important
-            exclude_none=True,
-            exclude={"stagesCompleted"}
-        )
+            update_dict.update(stagesCompleted=[], currentStage="")
 
         if not update_dict:
             return make_response(True, "No valid fields to update", status=400)
