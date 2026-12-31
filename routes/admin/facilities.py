@@ -5,8 +5,7 @@ from utils.tokenAuth import auth_required
 from models.facilities import Facility, FacilityInsert, FacilityUpdate
 from utils.helpers import authorizationDD, make_response, nowIST, validation_error_response
 from config import db
-from models.constructionMaterial import MaterialInsert, MaterialUpdate, Material  # your Pydantic models
-from models.counters import get_next_facility_id, get_next_material_id
+from models.counters import get_next_facility_id
 
 facilities_bp = Blueprint("facilities", __name__)
 facilities = db.facilities

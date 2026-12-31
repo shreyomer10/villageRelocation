@@ -1,15 +1,12 @@
 
-import datetime as dt
-import logging
 
-from flask import Blueprint, logging,request, jsonify
+from flask import Blueprint, request
 from pydantic import ValidationError
 from models.stages import Building, BuildingInsert, BuildingStages, BuildingStagesInsert, BuildingStagesUpdate, BuildingUpdate
 from models.counters import get_next_building_type_id, get_next_stage_id
 from utils.helpers import make_response
 from config import  db
 
-from pymongo import errors  
 buildings = db.buildings
 villages = db.villages
 

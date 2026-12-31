@@ -1,15 +1,12 @@
 
-import datetime as dt
-import logging
 
-from flask import Blueprint, logging,request, jsonify
+from flask import Blueprint, request
 from pydantic import ValidationError
 from models.stages import OprionStageInsert,OprionStage,OprionStageUpdate,OptionInsert,OptionUpdate, Options
-from models.counters import get_next_option_id, get_next_option_stage_id, get_next_plot_id, get_next_verification_id
+from models.counters import get_next_option_id, get_next_option_stage_id
 from utils.helpers import make_response, validation_error_response
 from config import  db
 
-from pymongo import errors  
 buildings = db.buildings
 villages = db.villages
 plots = db.plots
@@ -18,8 +15,6 @@ options = db.options
 
 options_BP = Blueprint("options",__name__)
 
-from datetime import datetime
-from pymongo import ReturnDocument
 
 
 @options_BP.route("/options/insert", methods=["POST"])
@@ -34,7 +29,6 @@ def insert_option():
             option_obj = OptionInsert(**payload)
         except ValidationError as ve:
             return validation_error_response(ve)
-        total_options = options.count_documents({"deleted": False})
        # pos = option_obj.position if option_obj.position is not None else total_options
 
         # if pos < 0 or pos > total_options:
@@ -99,7 +93,6 @@ def update_option(optionId):
             update_obj = OptionUpdate(**payload)
         except ValidationError as ve:
             return validation_error_response(ve)
-        total_options = options.count_documents({"deleted": False})
 
         option = options.find_one({"optionId": str(optionId), "deleted": False})
         if not option:
@@ -149,7 +142,6 @@ def delete_option(optionId):
         #     "status": "DELETED",
         #     "time": datetime.utcnow().isoformat()
         # })
-        pos = option.get("position")
 
         options.update_one(
             {"optionId": str(optionId)},

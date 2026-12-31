@@ -1,14 +1,12 @@
-import datetime as dt
-from flask import Flask, Blueprint,request, jsonify
-from flask_cors import CORS
+from flask import Blueprint,request
 from pydantic import ValidationError
-from pymongo import  ASCENDING, DESCENDING, ReturnDocument,errors as mongo_errors
+from pymongo import  ReturnDocument,errors as mongo_errors
 from models.village import Logs
 from utils.tokenAuth import auth_required
-from utils.helpers import authorizationDD, hash_password, make_response, nowIST, validation_error_response
+from utils.helpers import authorizationDD, make_response, nowIST, validation_error_response
 from models.counters import get_next_user_id
 from models.emp import  UserInsert, UserUpdate, Users
-from config import JWT_EXPIRE_MIN, db
+from config import db
 from pymongo.errors import DuplicateKeyError
 
 
@@ -166,7 +164,7 @@ def bulk_add_employees(decoded_data):
                     "error": error_messages
                 })
 
-            except DuplicateKeyError as dk:
+            except DuplicateKeyError:
                 skipped.append({"email": emp_payload.get("email"), "reason": "Duplicate key error"})
 
             except Exception as e:

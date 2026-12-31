@@ -1,4 +1,4 @@
-from flask import Blueprint, Config,request
+from flask import Blueprint, request
 from models.maati import SystemType
 from utils.tokenAuth import auth_required
 from utils.helpers import authorizationDD, detect_system_from_ua, make_response, nowIST
@@ -7,7 +7,6 @@ from config import  db
 admin=db.admin
 admin_BP = Blueprint("admin",__name__)
 
-from datetime import datetime, timezone
 
 @admin_BP.route("/config", methods=["POST"])
 @auth_required

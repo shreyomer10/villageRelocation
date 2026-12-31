@@ -1,13 +1,11 @@
 
-import datetime as dt
-from flask import Flask, Blueprint, logging,request, jsonify
-from flask_cors import CORS
+from flask import Blueprint, request, jsonify
 from pydantic import ValidationError
-from pymongo import  ASCENDING, DESCENDING
+from pymongo import  ASCENDING
 from models.counters import get_next_village_id
-from utils.helpers import make_response, nowIST, validation_error_response
-from models.village import FamilyCount, SubStage, Village, VillageCard, VillageDocComplete, VillageDocInsert, VillageDocUpdate
-from config import JWT_EXPIRE_MIN, db
+from utils.helpers import make_response, validation_error_response
+from models.village import VillageCard, VillageDocComplete, VillageDocInsert, VillageDocUpdate
+from config import db
 
 import logging
 
@@ -141,7 +139,6 @@ def add_village():
 
         # Convert Insert -> Complete
         village_id = get_next_village_id(db)
-        now = nowIST()
 
        # log = [VillageLog(name="Village Insert", updateTime=now, updateBy=userId)]
         complete_doc = VillageDocComplete(
@@ -192,7 +189,6 @@ def update_village(village_id):
             if not is_valid:
                 return make_response(True, f"Invalid UserIDs: {invalid_ids}", status=400)
         # append log entry
-        now = nowIST()
         # log_entry = VillageLog(
         #     name="Village Update",
         #     updateTime=now,
@@ -231,7 +227,6 @@ def soft_delete_village(village_id):
         if not payload or not userId:
             return make_response(True, "Missing request body", status=400)
 
-        now = nowIST()
 
 
         update_doc = {

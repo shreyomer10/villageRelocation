@@ -1,15 +1,11 @@
-
-import datetime as dt
-import logging
-
-from flask import Blueprint, logging,request, jsonify
+from datetime import datetime
+from flask import Blueprint, request
 from pydantic import ValidationError
 from models.village import StageInsert,Stages,SubStage,SubStageInsert,SubStageUpdate,StageUpdate, VillageUpdates, VillageUpdatesInsert, VillageUpdatesUpdate
 from models.counters import get_next_villageStage_id, get_next_villageStageUpdate_id, get_next_villageSubStage_id
 from utils.helpers import make_response, validation_error_response
 from config import  db
 
-from pymongo import errors  
 buildings = db.buildings
 villages = db.villages
 plots = db.plots
@@ -19,8 +15,6 @@ stages = db.teststages
 
 villageStages_BP = Blueprint("villageStages",__name__)
 
-from datetime import datetime
-from pymongo import ReturnDocument
 
 #dashboard overall stages and substages 
 

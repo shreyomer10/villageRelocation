@@ -1,15 +1,12 @@
 
-import datetime as dt
 import logging
 
-from flask import Blueprint, logging,request, jsonify
-from pydantic import ValidationError
+from flask import Blueprint, request, jsonify
 from utils.tokenAuth import auth_required
 from models.village import FamilyCount
 from utils.helpers import authorizationDD, get_last_12_months_bounds, make_response
 from config import  db
 
-from pymongo import errors  
 buildings = db.buildings
 villages = db.villages
 plots = db.plots
