@@ -1,10 +1,8 @@
 
-import datetime as dt
 
-from flask import Flask, Blueprint,request, jsonify
+from flask import Flask, jsonify
 from flask_cors import CORS
-from utils.helpers import make_response
-from config import JWT_EXPIRE_MIN, db
+from config import db
 from routes.auth import auth_bp
 from routes.village import village_bp
 from routes.family import family_bp
@@ -28,10 +26,8 @@ from routes.admin.material import materials_bp
 from routes.admin.facilities import facilities_bp
 from routes.app.facilityVerification import facility_verifications_bp
 from routes.app.materialUpdates import material_updates_bp
-from routes.admin.facilities import facilities_bp
 from routes.logs import logs_bp
-from routes.ai_agent import ai_bp
-from datetime import datetime
+from routes.ai_agent.routes import ai_bp
 
 app = Flask(__name__)
 
@@ -93,4 +89,3 @@ def home():
 
 if __name__ == "__main__":
     app.run(debug=True)
-

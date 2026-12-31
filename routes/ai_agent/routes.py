@@ -1,14 +1,14 @@
 import datetime as dt
 import json
-import random
-import time
+import logging
 
-from flask import Blueprint, request, jsonify, abort
+from flask import Blueprint, request, jsonify
 from google import genai
+from google.genai import types
 
 from config import GEMINI_API
-from config import GEMINI_MODEL, db
-from utils.helpers import make_response
+from config import GEMINI_MODEL
+from utils.helpers import authorization, make_response
 from utils.tokenAuth import auth_required
 
 from .executor import run_conversation
@@ -24,32 +24,8 @@ from .sessions import (
 
 ai_bp = Blueprint("ai", __name__)
 
-PROMPT_CACHE_COLLECTION = "prompt_cache"
-CACHED_PROMPTS = [
-    "How many villages are in the system?",
-    "Show me villages in the \"Bilaspur\" district.",
-    "Which villages belong to the \"Bhanupratappur\" forest division (fd)?",
-    "Pie chart of villages by district.",
-    "How many families are registered overall?",
-    "Show family distribution by relocationOption (pie chart).",
-    "How many families chose Option_1 vs Option_2?",
-    "Average mukhiyaAge across all families.",
-    "How many active (non-deleted) plots are there?",
-    "How many plots are soft-deleted?",
-    "Total number of homes (sum of numberOfHome) across all houses.",
-    "How many users are in each role? (table)",
-    "List all surveyors with their names and emails.",
-    "How many materials are in the master list?",
-    "For each district, how many families are registered? (bar chart)",
-    "Which 5 villages have the most families?",
-    "How many plots have a corresponding house entry vs. plots with no construction yet?",
-    "Which villages have NO users assigned in their emp[] list?",
-    "Find families whose villageId does not match any village in the villages collection.",
-    "How many buildings of each typeId exist per village? (table)",
-    "How many villages are in district 'NonexistentDistrict'?",
-    "Bar chart of family count per district.",
-    "List users assigned to more than one village (villageID array length > 1).",
-]
+MAX_PROMPT_CHARS = 4000
+MAX_CONTEXT_MESSAGES = 12
 
 
 def _extract_user_prompt(body: dict) -> str | None:
@@ -58,7 +34,8 @@ def _extract_user_prompt(body: dict) -> str | None:
     Accepts either `{prompt: "..."}` or `{messages: [...]}` (legacy shape from
     the frontend). With `messages`, takes the last user-role entry.
     """
-    prompt = (body.get("prompt") or "").strip()
+    prompt = body.get("prompt")
+    prompt = prompt.strip() if isinstance(prompt, str) else ""
     if prompt:
         return prompt
     messages = body.get("messages")
@@ -74,7 +51,12 @@ def _extract_user_prompt(body: dict) -> str | None:
 @ai_bp.route("/ai/chat", methods=["POST"])
 @auth_required
 def ai_chat(claims):
-    body = request.get_json(silent=True) or {}
+    denied = authorization(claims)
+    if denied:
+        return make_response(True, denied["message"], status=denied["status"])
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return make_response(True, "Expected a chat object", status=400)
     chat_id = body.get("chat_id")
     user_id = claims.get("userId")
 
@@ -86,17 +68,16 @@ def ai_chat(claims):
             "result": None,
         }), 400
 
-    if not GEMINI_API:
+    if len(user_prompt) > MAX_PROMPT_CHARS:
+        return make_response(True, "Please shorten the question", status=400)
+    if not GEMINI_API or not GEMINI_MODEL:
         return jsonify({
             "error": True,
-            "message": "AI service not configured (missing GEMINI_API)",
+            "message": "AI service not configured",
             "result": None,
         }), 503
 
     try:
-        client = genai.Client(api_key=GEMINI_API)
-        model_name = GEMINI_MODEL or "gemini-2.0-flash"
-
         if not chat_id:
             title = _generate_chat_title([{"role": "user", "content": user_prompt}])
             new_session = _create_chat_session(user_id, title)
@@ -136,54 +117,17 @@ def ai_chat(claims):
 
         clean_history = [
             {"role": m["role"], "content": _content_for_model(m)}
-            for m in persisted_history
-            if isinstance(m, dict) and "role" in m and "content" in m
+            for m in persisted_history[-MAX_CONTEXT_MESSAGES:]
+            if isinstance(m, dict) and m.get("role") in ("user", "assistant") and "content" in m
         ]
 
-        cached_payload = None
-        if user_prompt in CACHED_PROMPTS:
-            cached_doc = db[PROMPT_CACHE_COLLECTION].find_one({"prompt": user_prompt})
-            if cached_doc is not None:
-                time.sleep(random.randint(8, 12))
-                final_payload = cached_doc["final_payload"]
-                trace = cached_doc.get("trace", [])
-
-                summary = (
-                    final_payload.get("summary")
-                    or final_payload.get("title")
-                    or "(no summary)"
-                )
-                try:
-                    persisted_assistant_content = json.dumps(final_payload)
-                except (TypeError, ValueError):
-                    persisted_assistant_content = summary
-
-                full_messages = persisted_history + [
-                    {"role": "user", "content": user_prompt},
-                    {"role": "assistant", "content": persisted_assistant_content, "trace": trace},
-                ]
-
-                session = _save_chat_session(user_id, chat_id, full_messages)
-                if not session:
-                    return jsonify({
-                        "error": True,
-                        "message": "Chat session not found",
-                        "result": None,
-                    }), 404
-
-                payload = dict(final_payload)
-                payload["assistantText"] = summary
-                payload["sessionId"] = session["id"]
-                payload["sessionTitle"] = session["title"]
-                payload["trace"] = trace
-                return jsonify({"error": False, "result": payload}), 200
-
-        final_payload, trace = run_conversation(
-            client=client,
-            model=model_name,
-            history_messages=clean_history,
-            user_prompt=user_prompt,
-        )
+        with genai.Client(api_key=GEMINI_API, http_options=types.HttpOptions(timeout=30000)) as client:
+            final_payload, trace = run_conversation(
+                client=client,
+                model=GEMINI_MODEL,
+                history_messages=clean_history,
+                user_prompt=user_prompt,
+            )
 
         summary = (
             final_payload.get("summary")
@@ -220,9 +164,10 @@ def ai_chat(claims):
         return jsonify({"error": False, "result": payload}), 200
 
     except Exception as exc:
+        logging.error("Analytics request failed (%s)", type(exc).__name__)
         return jsonify({
             "error": True,
-            "message": f"AI service error: {exc}",
+            "message": "Analytics service unavailable",
             "result": None,
         }), 500
 

@@ -1,3 +1,1 @@
-from .routes import ai_bp
-
-__all__ = ["ai_bp"]
+"""Analytics protocol and execution. Import the Flask blueprint from routes."""
