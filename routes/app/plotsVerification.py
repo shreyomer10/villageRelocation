@@ -8,7 +8,7 @@ from utils.tokenAuth import auth_required
 from models.stages import FieldLevelVerification, FieldLevelVerificationInsert, FieldLevelVerificationUpdate, statusHistory
 from models.counters import get_next_verification_id
 from utils.helpers import STATUS_TRANSITIONS, authorization, make_response, nowIST, validation_error_response
-from config import  db
+from config import client, db
 
 houses=db.house
 buildings = db.buildings
@@ -23,6 +23,32 @@ plots_verification_BP = Blueprint("plots_verification",__name__)
 
 # ------------------ FIELD LEVEL VERIFICATION ------------------
 
+
+
+def _save_evidence(record: dict, log: dict, type_id: str) -> bool:
+    """Commit the stage change, its evidence and its audit log together."""
+    stage = record["currentStage"]
+    target = {"plotId": record["plotId"], "typeId": type_id, "deleted": False}
+    collection = plots
+    prefix = ""
+    if record["type"] == "house":
+        target["homeDetails"] = {"$elemMatch": {"homeId": record["homeId"]}}
+        collection = houses
+        prefix = "homeDetails.$."
+
+    with client.start_session() as session:
+        with session.start_transaction():
+            result = collection.update_one(
+                target,
+                {"$set": {prefix + "currentStage": stage},
+                 "$addToSet": {prefix + "stagesCompleted": stage}},
+                session=session,
+            )
+            if not result.matched_count:
+                return False
+            updates.insert_one(record.copy(), session=session)
+            logs.insert_one(log, session=session)
+    return True
 
 
 @plots_verification_BP.route("/field_verification/insert/<plotId>", methods=["POST"])
@@ -130,33 +156,7 @@ def insert_verification(decoded_data, plotId):
             **evidence,
         )
         record = verification_doc.model_dump(exclude_none=True)
-        updates.insert_one(record.copy())
-        # ✅ Update the related entity (house or plot)
-        if type_ == "house":
-            houses.update_one(
-                {"plotId": plotId, "homeDetails.homeId": homeId},
-                {
-                    "$set": {
-                        "homeDetails.$.currentStage": current_stage
-                    },
-                    "$addToSet": {
-                        "homeDetails.$.stagesCompleted": current_stage
-                    }
-                },
-            )
-        else:
-            plots.update_one(
-                {"plotId": plotId},
-                {
-                    "$set": {"currentStage": current_stage},
-                    "$addToSet": {"stagesCompleted": current_stage},
-                },
-            )
-        if type_ == "plot":
-            log_type = "Community Facilities"
-        elif type_ == "house":
-            log_type = "Houses"
-
+        log_type = "Community Facilities" if type_ == "plot" else "Houses"
         log=Logs(
             userId=userId,
             updateTime=nowIST(),
@@ -167,8 +167,8 @@ def insert_verification(decoded_data, plotId):
             villageId=villageId
         )
 
-        # Insert into DB
-        logs.insert_one(log.model_dump())
+        if not _save_evidence(record, log.model_dump(), typeId):
+            return make_response(True, "Verification target has changed", status=409)
         return make_response(
             False,
             f"Verification for {type_} inserted successfully",
