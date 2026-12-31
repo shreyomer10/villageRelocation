@@ -1,18 +1,14 @@
+import logging
 
-import datetime as dt
-from flask import Blueprint,request, jsonify
+from flask import Blueprint,request
 from pydantic import ValidationError
 from utils.verificationPipeline import run_verification_pipeline
 from models.village import Logs
-from models.complaints import StatusHistory
 from utils.tokenAuth import auth_required
-from models.stages import FieldLevelVerification, FieldLevelVerificationInsert, FieldLevelVerificationUpdate, House, HouseInsert, Plots, PlotsInsert, PlotsUpdate, statusHistory
-from models.counters import get_next_house_id, get_next_plot_id, get_next_verification_id
-from utils.helpers import STATUS_TRANSITIONS, authorization, make_response, nowIST, str_to_ist_datetime, validation_error_response
+from models.stages import FieldLevelVerification, FieldLevelVerificationInsert, FieldLevelVerificationUpdate, statusHistory
+from models.counters import get_next_verification_id
+from utils.helpers import STATUS_TRANSITIONS, authorization, make_response, nowIST, validation_error_response
 from config import  db
-from pymongo import UpdateOne
-from config import client
-from pymongo import errors  
 
 houses=db.house
 buildings = db.buildings
@@ -107,11 +103,8 @@ def insert_verification(decoded_data, plotId):
             return make_response(True, f"Cannot verify {current_stage}. Missing previous: {', '.join(missing_names)}", status=400)
 
         # ✅ Passed validation → Create verification record
-        pipeline_result = run_verification_pipeline(
-            verification_doc.model_dump(),
-            target,
-            stage_map
-        )
+        evidence = verification_obj.model_dump(exclude_none=True)
+        pipeline_result = run_verification_pipeline(evidence, target, stage_map)
         new_verification_id = get_next_verification_id(db, villageId, typeId)
         now = nowIST()
         history = statusHistory(
@@ -120,7 +113,6 @@ def insert_verification(decoded_data, plotId):
             verifier=userId,
             time=str(now)
         )
-        #print("OK")
 
         verification_doc = FieldLevelVerification(
             type=type_,
@@ -133,19 +125,12 @@ def insert_verification(decoded_data, plotId):
             verifiedBy=userId,
             insertedBy=userId,
             insertedAt=str(now),
-            statusHistory=[history.model_dump()],  # ✅ Important fix
-            geoFlag=pipeline_result["geoFlag"],
-            timeFlag=pipeline_result["timeFlag"],
-            stageFlag=pipeline_result["stageFlag"],
-            fraudScore=pipeline_result["fraudScore"],
-            flag=pipeline_result["flag"],
-            **verification_obj.model_dump(exclude_none=True)
+            statusHistory=[history],
+            **pipeline_result,
+            **evidence,
         )
-        # verification_data = verification_doc.model_dump(exclude_none=True)
-        # verification_data.update(pipeline_result)
-
-        updates.insert_one(verification_doc.model_dump(exclude_none=True))
-        #print("OK hai yaha tak")
+        record = verification_doc.model_dump(exclude_none=True)
+        updates.insert_one(record.copy())
         # ✅ Update the related entity (house or plot)
         if type_ == "house":
             houses.update_one(
@@ -167,7 +152,6 @@ def insert_verification(decoded_data, plotId):
                     "$addToSet": {"stagesCompleted": current_stage},
                 },
             )
-        #print("OK")
         if type_ == "plot":
             log_type = "Community Facilities"
         elif type_ == "house":
@@ -188,11 +172,12 @@ def insert_verification(decoded_data, plotId):
         return make_response(
             False,
             f"Verification for {type_} inserted successfully",
-            result=verification_doc.model_dump(exclude_none=True),
+            result=record,
         )
 
-    except Exception as e:
-        return make_response(True, f"Error inserting verification: {str(e)}", status=500)
+    except Exception as error:
+        logging.error("Verification insert failed (%s)", type(error).__name__)
+        return make_response(True, "Error inserting verification", status=500)
 
 
 @plots_verification_BP.route("/field_verification/<plotId>/<verificationId>", methods=["PUT"])
