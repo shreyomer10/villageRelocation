@@ -4,17 +4,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 from google.genai import types
 
-from config import db
-
 from .agent import call_agent
 from .protocol import EnvelopeError, format_query_result_message_batch
 from .query import execute_query
-from .sessions import _message_to_content
 
-MAX_OUTER_ROUNDS = 4
+MAX_QUERY_ROUNDS = 4
 
 
-def _run_query_batch(queries: list) -> list[dict]:
+def _run_query_batch(db, queries: list) -> list[dict]:
     """Keep independent reads in request order even when they finish out of order."""
     with ThreadPoolExecutor(max_workers=len(queries)) as pool:
         outcomes = pool.map(lambda query: execute_query(db, query), queries)
@@ -24,95 +21,47 @@ def _run_query_batch(queries: list) -> list[dict]:
         ]
 
 
-def _to_contents(history_messages: list, user_prompt: str) -> list:
-    """Convert clean DB history + the new user prompt into Gemini Content list."""
-    contents = [_message_to_content(m) for m in history_messages]
-    contents.append(
-        types.Content(role="user", parts=[types.Part(text=user_prompt)])
-    )
-    return contents
+def _content(role: str, text: str) -> types.Content:
+    return types.Content(role=role, parts=[types.Part(text=text)])
 
 
-def run_conversation(
-    client,
-    model: str,
-    history_messages: list,
-    user_prompt: str,
-) -> tuple[dict, list]:
-    """
-    Args:
-        history_messages: list of clean prior turns (each {"role","content"}).
-                          Trace fields, if present, are ignored for Gemini context.
-        user_prompt:      the new user message text.
+def _history_entry(entry: dict) -> dict:
+    """Save counts and diagnostics without copying the source rows."""
+    result = entry["outcome"]
+    summary = {key: value for key, value in result.items() if key != "data"}
+    summary["rowCount"] = len(result.get("data", []))
+    return {**entry, "outcome": summary}
 
-    Returns:
-        (final_payload, trace)
 
-        final_payload — dict matching one of the bar_chart / pie_chart / table /
-                        text schemas. Has additional fields appended by the
-                        caller (assistantText, sessionId, sessionTitle).
-        trace         — list of query trace entries.
-    """
-    contents = _to_contents(history_messages, user_prompt)
-    trace: list = []
+def _unanswered(reason: str) -> dict:
+    return {"type": "text", "title": "Couldn't answer", "summary": reason}
 
-    try:
-        for _ in range(MAX_OUTER_ROUNDS):
-            try:
-                envelope, raw_text = call_agent(client, model, contents)
-            except EnvelopeError as exc:
-                return (
-                    {
-                        "type": "text",
-                        "title": "Answer",
-                        "summary": f"(agent produced unparseable output: {exc})",
-                    },
-                    trace,
-                )
 
-            if "final" in envelope:
-                return envelope["final"], trace
+def run_conversation(client, model: str, history_messages: list, user_prompt: str, db) -> tuple[dict, list]:
+    """Run up to four read batches. Always let the model observe the last result."""
+    contents = [
+        _content("model" if item["role"] == "assistant" else "user", item["content"][:4000])
+        for item in history_messages
+    ]
+    contents.append(_content("user", user_prompt))
+    trace = []
+    for turn in range(MAX_QUERY_ROUNDS + 1):
+        try:
+            envelope, raw_text = call_agent(client, model, contents)
+        except EnvelopeError:
+            return _unanswered("The response format was invalid. Please rephrase the question."), trace
+        if "final" in envelope:
+            return envelope["final"], trace
+        if "give_up" in envelope:
+            return _unanswered(envelope["give_up"]), trace
+        if turn == MAX_QUERY_ROUNDS:
+            break
 
-            if "give_up" in envelope:
-                return (
-                    {
-                        "type": "text",
-                        "title": "Couldn't answer",
-                        "summary": envelope["give_up"],
-                    },
-                    trace,
-                )
+        results = _run_query_batch(db, envelope["queries"])
+        trace.extend(_history_entry(entry) for entry in results)
+        observation = format_query_result_message_batch(results)
+        if turn + 1 == MAX_QUERY_ROUNDS:
+            observation += "\nNo reads remain. Return final or give_up now."
+        contents.extend([_content("model", raw_text), _content("user", observation)])
 
-            queries = envelope["queries"]
-            results = _run_query_batch(queries)
-            for entry in results:
-                result = entry["outcome"]
-                # Keep counts and diagnostics, not full source rows, in chat history.
-                summary = {k: v for k, v in result.items() if k != "data"}
-                summary["rowCount"] = len(result.get("data", []))
-                trace.append({**entry, "outcome": summary})
-
-            contents.append(
-                types.Content(role="model", parts=[types.Part(text=raw_text)])
-            )
-            contents.append(
-                types.Content(role="user", parts=[types.Part(text=format_query_result_message_batch(results))])
-            )
-    except Exception as exc:
-        return (
-            {
-                "type": "text",
-                "title": "AI execution failed",
-                "summary": f"Internal execution failed: {type(exc).__name__}: {exc}",
-            },
-            trace,
-        )
-
-    return (
-        {
-            "type": "text",
-            "title": "Couldn't converge",
-            "summary": "I asked too many follow-up rounds without arriving at an answer. Please rephrase or narrow the question.",
-        },
-        trace,
-    )
+    return _unanswered("The query limit was reached. Please narrow the question."), trace

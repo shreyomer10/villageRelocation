@@ -1,7 +1,6 @@
 import datetime as dt
 
 from bson import ObjectId
-from google.genai import types
 
 from config import db
 
@@ -30,13 +29,6 @@ def _normalize_chat_messages(messages):
             entry["trace"] = item["trace"]
         normalized.append(entry)
     return normalized
-
-
-def _message_to_content(message):
-    role = message["role"]
-    if role == "assistant":
-        role = "model"
-    return types.Content(role=role, parts=[types.Part(text=message["content"])])
 
 
 def _generate_chat_title(messages):

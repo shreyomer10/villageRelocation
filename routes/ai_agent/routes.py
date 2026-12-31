@@ -6,8 +6,7 @@ from flask import Blueprint, request, jsonify
 from google import genai
 from google.genai import types
 
-from config import GEMINI_API
-from config import GEMINI_MODEL
+from config import GEMINI_API, GEMINI_MODEL, db
 from utils.helpers import authorization, make_response
 from utils.tokenAuth import auth_required
 
@@ -123,6 +122,7 @@ def ai_chat(claims):
 
         with genai.Client(api_key=GEMINI_API, http_options=types.HttpOptions(timeout=30000)) as client:
             final_payload, trace = run_conversation(
+                db=db,
                 client=client,
                 model=GEMINI_MODEL,
                 history_messages=clean_history,
